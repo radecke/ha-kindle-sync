@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kindle Sync for Music Assistant",
+        "description": "Choose the Amazon marketplace of your Kindle and Audible account.",
+        "data": {
+          "marketplace": "Amazon marketplace"
+        }
+      },
+      "auth": {
+        "title": "Sign in at Amazon",
+        "description": "Open [the Amazon sign-in page]({signin_url}) and sign in. After the sign-in, Amazon shows an error page or a blank page. This is expected. Copy the full address of that page from the address bar of the browser and paste it below.",
+        "data": {
+          "redirect_url": "Redirect URL"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Amazon no longer accepts this Home Assistant device. Sign in again to register it."
+      }
+    },
+    "error": {
+      "invalid_url": "The address contains no authorization code. Paste the full address of the page that Amazon showed after the sign-in.",
+      "registration_failed": "Amazon did not accept the registration. Start again with a new sign-in.",
+      "cannot_connect": "Amazon could not be reached."
+    },
+    "abort": {
+      "already_configured": "This Amazon account is already configured.",
+      "reauth_successful": "Reauthentication was successful.",
+      "wrong_account": "This is a different Amazon account than the one configured."
+    }
+  },
+  "issues": {
+    "music_assistant_not_found": {
+      "title": "Music Assistant not found",
+      "description": "Kindle Sync for Music Assistant needs the Music Assistant integration. Home Assistant did not find it, or it is not loaded. Install and set up the Music Assistant integration with the Audible provider. Kindle Sync does nothing until then."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_sync": {
+        "name": "Last sync",
+        "state_attributes": {
+          "asin": {
+            "name": "ASIN"
+          },
+          "title": {
+            "name": "Title"
+          },
+          "position_ms": {
+            "name": "Position (ms)"
+          },
+          "direction": {
+            "name": "Direction",
+            "state": {
+              "to_kindle": "To Kindle",
+              "from_kindle": "From Kindle"
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "marketplace": {
+      "options": {
+        "de": "amazon.de (Germany)",
+        "com": "amazon.com (United States)",
+        "co_uk": "amazon.co.uk (United Kingdom)",
+        "fr": "amazon.fr (France)",
+        "it": "amazon.it (Italy)",
+        "es": "amazon.es (Spain)",
+        "ca": "amazon.ca (Canada)",
+        "com_au": "amazon.com.au (Australia)",
+        "co_jp": "amazon.co.jp (Japan)"
+      }
+    }
+  }
+}

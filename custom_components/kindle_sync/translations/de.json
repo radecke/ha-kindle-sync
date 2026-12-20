@@ -1,0 +1,80 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Kindle Sync for Music Assistant",
+        "description": "Wähle den Amazon-Marktplatz deines Kindle- und Audible-Kontos.",
+        "data": {
+          "marketplace": "Amazon-Marktplatz"
+        }
+      },
+      "auth": {
+        "title": "Bei Amazon anmelden",
+        "description": "Öffne [die Amazon-Anmeldeseite]({signin_url}) und melde dich an. Nach der Anmeldung zeigt Amazon eine Fehlerseite oder eine leere Seite. Das ist so vorgesehen. Kopiere die vollständige Adresse dieser Seite aus der Adresszeile des Browsers und füge sie unten ein.",
+        "data": {
+          "redirect_url": "Weiterleitungs-URL"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Amazon akzeptiert dieses Home-Assistant-Gerät nicht mehr. Melde dich erneut an, um es zu registrieren."
+      }
+    },
+    "error": {
+      "invalid_url": "Die Adresse enthält keinen Autorisierungscode. Füge die vollständige Adresse der Seite ein, die Amazon nach der Anmeldung angezeigt hat.",
+      "registration_failed": "Amazon hat die Registrierung nicht akzeptiert. Starte mit einer neuen Anmeldung erneut.",
+      "cannot_connect": "Amazon ist nicht erreichbar."
+    },
+    "abort": {
+      "already_configured": "Dieses Amazon-Konto ist bereits eingerichtet.",
+      "reauth_successful": "Die erneute Authentifizierung war erfolgreich.",
+      "wrong_account": "Dies ist ein anderes Amazon-Konto als das eingerichtete."
+    }
+  },
+  "issues": {
+    "music_assistant_not_found": {
+      "title": "Music Assistant nicht gefunden",
+      "description": "Kindle Sync for Music Assistant benötigt die Integration Music Assistant. Home Assistant hat sie nicht gefunden, oder sie ist nicht geladen. Installiere und richte die Integration Music Assistant mit dem Audible-Anbieter ein. Bis dahin tut Kindle Sync nichts."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_sync": {
+        "name": "Letzter Abgleich",
+        "state_attributes": {
+          "asin": {
+            "name": "ASIN"
+          },
+          "title": {
+            "name": "Titel"
+          },
+          "position_ms": {
+            "name": "Position (ms)"
+          },
+          "direction": {
+            "name": "Richtung",
+            "state": {
+              "to_kindle": "Zum Kindle",
+              "from_kindle": "Vom Kindle"
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "marketplace": {
+      "options": {
+        "de": "amazon.de (Deutschland)",
+        "com": "amazon.com (USA)",
+        "co_uk": "amazon.co.uk (Vereinigtes Königreich)",
+        "fr": "amazon.fr (Frankreich)",
+        "it": "amazon.it (Italien)",
+        "es": "amazon.es (Spanien)",
+        "ca": "amazon.ca (Kanada)",
+        "com_au": "amazon.com.au (Australien)",
+        "co_jp": "amazon.co.jp (Japan)"
+      }
+    }
+  }
+}

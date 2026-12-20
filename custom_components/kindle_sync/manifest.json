@@ -1,0 +1,17 @@
+{
+  "domain": "kindle_sync",
+  "name": "Kindle Sync for Music Assistant",
+  "after_dependencies": [
+    "music_assistant"
+  ],
+  "codeowners": [
+    "@radecke"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/radecke/ha-kindle-sync",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/radecke/ha-kindle-sync/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

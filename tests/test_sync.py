@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+from pathlib import Path
+import subprocess
+import sys
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -22,9 +26,10 @@ from custom_components.kindle_sync.client import (
     KindleSyncNotFoundError,
 )
 from custom_components.kindle_sync.const import DOMAIN
+from custom_components.kindle_sync.sync import _UNRESOLVED
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.util import dt as dt_util
 
@@ -1658,3 +1663,107 @@ async def test_no_read_when_the_player_drops_out_while_the_item_is_resolved(
     set_player(hass, eid, "playing", position=175.0)
     await settle(hass)
     client.async_get_last_heard.assert_awaited_once_with(BOOK_ASIN)
+
+
+# -- the client comes from Music Assistant's helper --------------------------
+
+MA_HELPERS = "homeassistant.components.music_assistant.helpers"
+MA_HELPER = f"{MA_HELPERS}.get_music_assistant_client"
+
+
+async def test_the_client_comes_from_the_music_assistant_helper(
+    hass: HomeAssistant, entry: MockConfigEntry, ma: FakeMA, seeks: list
+) -> None:
+    """The lookup uses what the helper returns, not the MA entry's data."""
+    eid = ma.add_player("wohnzimmer")
+    client = await setup(hass, entry, remote=500_000)
+    lookup = AsyncMock(return_value=audiobook(ASIN, "From the helper"))
+    mass = SimpleNamespace(music=SimpleNamespace(get_item_by_uri=lookup))
+    with patch(MA_HELPER, return_value=mass) as helper:
+        play(hass, eid)
+        await settle(hass)
+    helper.assert_called_with(hass, ma.entry.entry_id)
+    lookup.assert_awaited_once_with(BOOK_URI)
+    ma.lookup.assert_not_awaited()
+    client.async_get_last_heard.assert_awaited_once_with(ASIN)
+
+
+async def test_an_entry_that_is_not_loaded_is_unresolved(
+    hass: HomeAssistant, entry: MockConfigEntry, ma: FakeMA, seeks: list
+) -> None:
+    """Not loaded: the helper is not asked and the item stays unresolved."""
+    eid = ma.add_player("wohnzimmer")
+    client = await setup(hass, entry)
+    ma.entry.mock_state(hass, ConfigEntryState.SETUP_RETRY)
+    with patch(MA_HELPER) as helper:
+        assert await entry.runtime_data.sync._async_resolve(eid, BOOK_URI) is (
+            _UNRESOLVED
+        )
+        play(hass, eid)
+        await settle(hass)
+    helper.assert_not_called()
+    client.async_get_last_heard.assert_not_awaited()
+
+
+async def test_a_validation_error_of_the_helper_is_unresolved(
+    hass: HomeAssistant, entry: MockConfigEntry, ma: FakeMA, seeks: list, freezer
+) -> None:
+    """``ServiceValidationError`` counts as "no client": retried, never a crash."""
+    eid = ma.add_player("wohnzimmer")
+    client = await setup(hass, entry, remote=500_000)
+    with patch(MA_HELPER, side_effect=ServiceValidationError("Entry not loaded")):
+        assert await entry.runtime_data.sync._async_resolve(eid, BOOK_URI) is (
+            _UNRESOLVED
+        )
+        play(hass, eid)
+        await settle(hass)
+        assert _issue(hass, entry) is not None
+    ma.lookup.assert_not_awaited()
+    client.async_get_last_heard.assert_not_awaited()
+    await tick(hass, freezer)  # the helper answers again: the session goes on
+    client.async_get_last_heard.assert_awaited_once_with(BOOK_ASIN)
+
+
+@pytest.mark.parametrize("ma_entry", [False, True], ids=["no_entry", "not_loaded"])
+async def test_without_music_assistant_the_helper_is_never_imported(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+    ma_entry: bool,
+) -> None:
+    """Any import of the helper would raise here; the entry loads and stays idle."""
+    monkeypatch.setitem(sys.modules, MA_HELPERS, None)
+    eid = "media_player.x"
+    if ma_entry:
+        eid = FakeMA(hass).add_player("wohnzimmer")
+    client = await setup(hass, entry)
+    assert entry.state is ConfigEntryState.LOADED
+    play(hass, eid)
+    await settle(hass)
+    assert _issue(hass, entry) is not None
+    client.async_get_last_heard.assert_not_awaited()
+    if ma_entry:
+        sync = entry.runtime_data.sync
+        assert await sync._async_resolve(eid, BOOK_URI) is _UNRESOLVED
+
+
+def test_the_modules_import_without_the_music_assistant_packages() -> None:
+    """A fresh interpreter without MA's packages can import every module."""
+    code = """
+import sys
+for name in (
+    "music_assistant_client",
+    "music_assistant_models",
+    "homeassistant.components.music_assistant",
+):
+    sys.modules[name] = None
+from custom_components.kindle_sync import config_flow, diagnostics, sensor, sync
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

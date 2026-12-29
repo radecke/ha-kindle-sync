@@ -12,6 +12,8 @@ jobs:
   # Minimum version from hacs.json: Home Assistant 2026.5.4 with the test
   # package version that pins exactly that release. music-assistant-client is
   # the version that the music_assistant manifest of this Home Assistant pins.
+  # habluetooth is listed so that the constraints pull it back to the version of
+  # this Home Assistant (newer releases break the test helpers), in both jobs.
   pytest-2026-5-4:
     runs-on: "ubuntu-latest"
     steps:
@@ -24,12 +26,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "pytest-homeassistant-custom-component==0.13.333"
           constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
-          python -m pip install -c "$constraints" "music-assistant-client==1.3.5" cryptography
+          python -m pip install -c "$constraints" "music-assistant-client==1.3.5" cryptography habluetooth
       - name: pytest
         run: python -m pytest -q -p no:cacheprovider
 
   # Home Assistant 2026.12.2. From 2026.11 the test helpers are the package
-  # pytest-homeassistant (same version as Home Assistant).
+  # pytest-homeassistant (same version as Home Assistant). Importing the real
+  # music_assistant helper here also needs aiohasupervisor, mutagen and
+  # ha-ffmpeg (pinned by the package constraints).
   pytest-2026-12-2:
     runs-on: "ubuntu-latest"
     steps:
@@ -42,6 +46,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "pytest-homeassistant==2026.12.2"
           constraints="$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
-          python -m pip install -c "$constraints" "music-assistant-client==1.8.1" cryptography
+          python -m pip install -c "$constraints" "music-assistant-client==1.8.1" cryptography aiohasupervisor mutagen ha-ffmpeg habluetooth
       - name: pytest
         run: python -m pytest -q -p no:cacheprovider

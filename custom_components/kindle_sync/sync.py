@@ -25,6 +25,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import EVENT_STATE_CHANGED
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_track_time_interval
@@ -227,16 +228,25 @@ class SyncManager:
     def _filter(self, event_data: Any) -> bool:
         return self._is_ma_player(event_data["entity_id"])
 
-    @staticmethod
-    def _mass_of(config_entry: ConfigEntry | None) -> Any | None:
+    def _mass_of(self, config_entry: ConfigEntry | None) -> Any | None:
         """The MA client of the HA ``music_assistant`` integration, or None.
 
-        Relies on ``entry.runtime_data.mass.music`` (same at HA 2026.5.4 and
-        2026.12.2, checked in tests/test_ma_contract.py).
+        Comes from the integration's own helper (checked at both HA versions in
+        tests/test_ma_contract.py); its entry data is never read directly.
         """
         if config_entry is None or config_entry.state is not ConfigEntryState.LOADED:
             return None
-        mass = getattr(getattr(config_entry, "runtime_data", None), "mass", None)
+        # Imported here: music_assistant is only in ``after_dependencies``, so
+        # without a set-up MA its packages are missing and Kindle Sync must load.
+        # No ImportError handling: a removed helper has to fail loudly.
+        from homeassistant.components.music_assistant.helpers import (
+            get_music_assistant_client,
+        )
+
+        try:
+            mass = get_music_assistant_client(self._hass, config_entry.entry_id)
+        except ServiceValidationError:
+            return None
         return mass if getattr(mass, "music", None) is not None else None
 
     def _ma_present(self, config_entry: ConfigEntry) -> bool:

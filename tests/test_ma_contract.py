@@ -2,36 +2,43 @@
 
 from __future__ import annotations
 
-import ast
+import annotationlib
 import dataclasses
-import importlib.util
 import inspect
 
 from music_assistant_client import MusicAssistantClient
 from music_assistant_client.music import Music
 from music_assistant_models.media_items import ProviderMapping
+import pytest
+
+from homeassistant.components.music_assistant.helpers import get_music_assistant_client
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
+
+from .ma import FakeMA
 
 
-def test_entry_runtime_data_has_mass() -> None:
-    """``entry.runtime_data.mass`` is the MA client.
-
-    Read from the source: importing the component pulls in packages the test
-    environments do not need.
-    """
-    spec = importlib.util.find_spec("homeassistant.components.music_assistant")
-    assert spec is not None and spec.origin is not None
-    tree = ast.parse(open(spec.origin, encoding="utf-8").read())
-    cls = next(
-        n
-        for n in ast.walk(tree)
-        if isinstance(n, ast.ClassDef) and n.name == "MusicAssistantEntryData"
+def test_client_helper_signature() -> None:
+    """``get_music_assistant_client(hass, config_entry_id)`` is a sync function."""
+    assert not inspect.iscoroutinefunction(get_music_assistant_client)
+    # FORWARDREF: the return type only exists for type checkers.
+    signature = inspect.signature(
+        get_music_assistant_client, annotation_format=annotationlib.Format.FORWARDREF
     )
-    fields = {
-        n.target.id: ast.unparse(n.annotation)
-        for n in cls.body
-        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)
-    }
-    assert fields["mass"] == "MusicAssistantClient"
+    assert list(signature.parameters) == ["hass", "config_entry_id"]
+
+
+async def test_client_helper_returns_the_client_of_a_loaded_entry(
+    hass: HomeAssistant,
+) -> None:
+    """The helper gives the client; an entry that is not loaded is a validation error."""
+    fake = FakeMA(hass)
+    fake.load()
+    assert get_music_assistant_client(hass, fake.entry.entry_id) is fake.mass
+    fake.entry.mock_state(hass, ConfigEntryState.NOT_LOADED)
+    with pytest.raises(ServiceValidationError):
+        get_music_assistant_client(hass, fake.entry.entry_id)
 
 
 def test_client_exposes_music_with_get_item_by_uri() -> None:
